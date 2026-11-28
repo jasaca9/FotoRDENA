@@ -3,7 +3,7 @@ import { loadSettings, saveSettings, DEFAULT_SETTINGS, FOLDERS } from './config.
 import { readMeta } from './metadata.js';
 import { analyzePhoto } from './quality.js';
 import { supportsFolders, pickFolder, scanFolder, fingerprint, copyFile } from './files.js';
-import { groupItems, buildPaths, chooseTripName } from './grouping.js';
+import { groupItems, buildPaths, chooseTripName, safeFolderName } from './grouping.js';
 import { placesForTrip, searchPlace } from './geocode.js';
 import { PileAnimation, videoThumb } from './animation.js';
 import { makeDemoItems, demoPlaceFor, DEMO_HOME_ZONES } from './demo.js';
@@ -74,11 +74,16 @@ function cardKeyOf(item) {
   return item.segments.slice(0, 2).join('/');
 }
 
+const canEdit = () => state.phase === 'ready' || state.phase === 'sorted';
+const isGroup = (c) => c.type !== 'dup';                       // se puede renombrar
+const isMergeable = (c) => ['trip', 'home', 'noplace'].includes(c.type); // se puede juntar
+
+/** (Re)crea las tarjetas a partir de la carpeta de cada archivo. */
 function buildCards() {
   state.cards.clear();
   $('tripCards').innerHTML = '';
   $('otherCards').innerHTML = '';
-  const order = [];
+  const sorted = state.phase === 'sorted';
   for (const it of state.items) {
     const key = cardKeyOf(it);
     if (!state.cards.has(key)) {
@@ -86,11 +91,14 @@ function buildCards() {
       const [yearDir, group] = isDup ? ['', 'Duplicados'] : it.segments;
       const type = isDup ? 'dup' : it.type;
       state.cards.set(key, { key, type, yearDir, group, items: [], shown: 0, photos: 0, videos: 0, el: null, firstDate: it.date });
-      order.push(key);
     }
     const c = state.cards.get(key);
     c.items.push(it);
     if (it.date < c.firstDate) c.firstDate = it.date;
+    if (sorted) {
+      c.shown++;
+      if (!it.dupOf && it.type !== 'delete') { if (it.kind === 'video') c.videos++; else c.photos++; }
+    }
   }
   const rank = { home: 1, noplace: 2, delete: 3, dup: 4 };
   const cards = [...state.cards.values()];
@@ -103,14 +111,57 @@ function buildCards() {
 }
 
 const ICON = { trip: '📍', home: '🏠', noplace: '❓', delete: '🗑️', dup: '♊' };
+let dragging = null;
 
 function makeCardEl(c) {
-  const el = document.createElement('button');
+  const el = document.createElement('div');
   el.className = `card ${c.type}`;
+  el.tabIndex = 0;
+  el.setAttribute('role', 'button');
   el.innerHTML = '<span class="name"></span><span class="count">0</span><span class="year"></span><span class="split"></span>';
   el.querySelector('.name').textContent = `${ICON[c.type]} ${c.group}`;
   el.querySelector('.year').textContent = c.type === 'dup' ? 'No se copian' : c.yearDir;
+  if (isGroup(c)) {
+    const edit = document.createElement('button');
+    edit.className = 'edit';
+    edit.title = 'Cambiar el nombre de la carpeta';
+    edit.setAttribute('aria-label', `Cambiar el nombre de ${c.group}`);
+    edit.textContent = '✏️';
+    edit.addEventListener('click', (e) => { e.stopPropagation(); openRename(c); });
+    el.querySelector('.name').after(edit);
+  }
   el.addEventListener('click', () => openCard(c));
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') openCard(c); });
+
+  // Arrastrar una tarjeta sobre otra para juntar las carpetas
+  if (isMergeable(c)) {
+    el.draggable = true;
+    el.title = 'Arrastra esta tarjeta sobre otra para juntar las dos carpetas';
+    el.addEventListener('dragstart', (e) => {
+      if (!canEdit()) { e.preventDefault(); return; }
+      dragging = c;
+      el.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', c.key);
+    });
+    el.addEventListener('dragend', () => {
+      dragging = null;
+      el.classList.remove('dragging');
+      document.querySelectorAll('.card.drop').forEach((x) => x.classList.remove('drop'));
+    });
+    el.addEventListener('dragover', (e) => {
+      if (!dragging || dragging === c) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      el.classList.add('drop');
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('drop'));
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      el.classList.remove('drop');
+      if (dragging && dragging !== c) mergeCards(dragging, c);
+    });
+  }
   c.el = el;
   renderCard(c);
   return el;
@@ -122,6 +173,99 @@ function renderCard(c) {
   const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
   const split = c.type === 'delete' || c.type === 'dup' ? '' : `${n(c.photos, 'foto', 'fotos')} · ${n(c.videos, 'vídeo', 'vídeos')}`;
   c.el.querySelector('.split').textContent = split;
+}
+
+// ---------------- juntar y renombrar carpetas ----------------
+let undoStack = null;
+
+function snapshot() {
+  return state.items.map((it) => [it, it.segments, it.type]);
+}
+
+function restore(snap) {
+  for (const [it, segments, type] of snap) { it.segments = segments; it.type = type; }
+  buildCards();
+  if (state.phase === 'sorted') syncCounters();
+}
+
+/** Cambia la carpeta (año + grupo) de todos los archivos de una tarjeta. */
+function moveCardItems(c, yearDir, group, type) {
+  for (const it of c.items) {
+    it.segments = [yearDir, group, ...it.segments.slice(2)];
+    it.type = type;
+  }
+}
+
+function mergeCards(src, target) {
+  const snap = snapshot();
+  const n = src.items.length;
+  moveCardItems(src, target.yearDir, target.group, target.type);
+  buildCards();
+  undoStack = snap;
+  toastUndo(`«${src.group}» se ha juntado con «${target.group}» (${n} archivos).`);
+  const t = [...state.cards.values()].find((x) => x.yearDir === target.yearDir && x.group === target.group);
+  if (t?.el) { bump(t); t.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+}
+
+let renaming = null;
+function openRename(c) {
+  if (!canEdit()) return toast('Espera a que termine el análisis para cambiar nombres.');
+  renaming = c;
+  $('renameYear').textContent = `${c.yearDir} /`;
+  $('renameInput').value = c.group;
+  $('renameError').textContent = '';
+  $('dlgRename').showModal();
+  $('renameInput').select();
+}
+
+function applyRename() {
+  const c = renaming;
+  const name = safeFolderName($('renameInput').value);
+  if (!$('renameInput').value.trim()) { $('renameError').textContent = 'El nombre no puede estar vacío.'; return; }
+  if (name === c.group) { $('dlgRename').close(); return; }
+  const existing = [...state.cards.values()].find((x) => x !== c && x.type !== 'dup' && x.yearDir === c.yearDir && x.group.toLowerCase() === name.toLowerCase());
+  if (existing) {
+    if (!isMergeable(c) || !isMergeable(existing)) {
+      $('renameError').textContent = `Ya hay una carpeta «${existing.group}» en ${c.yearDir}. Elige otro nombre.`;
+      return;
+    }
+    if (!confirm(`Ya existe «${existing.group}» en ${c.yearDir}. ¿Quieres juntar las dos carpetas?`)) return;
+    $('dlgRename').close();
+    mergeCards(c, existing);
+    return;
+  }
+  const snap = snapshot();
+  const old = c.group;
+  moveCardItems(c, c.yearDir, name, c.type);
+  $('dlgRename').close();
+  buildCards();
+  undoStack = snap;
+  toastUndo(`«${old}» ahora se llama «${name}».`);
+}
+
+function toastUndo(msg) {
+  const t = $('toast');
+  t.innerHTML = '';
+  const span = document.createElement('span'); span.textContent = msg;
+  const btn = document.createElement('button');
+  btn.className = 'btn small'; btn.textContent = 'Deshacer';
+  btn.onclick = () => { if (undoStack) { restore(undoStack); undoStack = null; } t.hidden = true; };
+  t.append(span, btn);
+  t.hidden = false;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.hidden = true; }, 8000);
+}
+
+/** Recalcula los contadores generales a partir de las tarjetas (tras juntar o deshacer). */
+function syncCounters() {
+  counters.photos = 0; counters.videos = 0; counters.del = 0; counters.dups = 0;
+  for (const it of state.items) {
+    if (it.dupOf) counters.dups++;
+    else if (it.type === 'delete') counters.del++;
+    else if (it.kind === 'video') counters.videos++;
+    else counters.photos++;
+  }
+  renderCounters();
 }
 
 function bump(c) {
@@ -343,7 +487,7 @@ async function sort() {
     if (i % 25 === 0) await new Promise((r) => requestAnimationFrame(r));
   }
   state.phase = 'sorted';
-  $('subtitle').textContent = 'Listo. Revisa las carpetas antes de copiar.';
+  $('subtitle').textContent = 'Listo. Arrastra una tarjeta sobre otra para juntar lugares, o pulsa ✏️ para cambiar un nombre. Después, «Ver carpetas».';
   updateButtons();
   openPreview();
 }
@@ -513,6 +657,8 @@ $('btnPreview').onclick = openPreview;
 $('btnCopy').onclick = copyAll;
 $('btnClosePreview').onclick = () => $('dlgPreview').close();
 $('btnCloseCard').onclick = () => $('dlgCard').close();
+$('btnRenameCancel').onclick = () => $('dlgRename').close();
+$('formRename').addEventListener('submit', (e) => { e.preventDefault(); applyRename(); });
 $('btnSettings').onclick = openSettings;
 $('btnSaveSettings').onclick = saveSettingsFromForm;
 $('btnResetSettings').onclick = () => { state.draftZones = structuredClone(DEFAULT_SETTINGS.homeZones); renderZones(); $('setGap').value = DEFAULT_SETTINGS.tripGapHours; $('setMaxGap').value = DEFAULT_SETTINGS.tripMaxGapDays; };

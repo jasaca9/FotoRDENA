@@ -92,6 +92,21 @@
     <div class="dlg-actions"><button class="btn" id="btnCloseCard">Cerrar</button></div>
   </dialog>
 
+  <!-- Cambiar nombre de carpeta -->
+  <dialog id="dlgRename" class="dlg narrow">
+    <form id="formRename">
+      <h2>Cambiar el nombre de la carpeta</h2>
+      <label class="field">Nombre
+        <span class="rename-row"><span id="renameYear" class="muted"></span><input id="renameInput" maxlength="60" autocomplete="off"></span>
+      </label>
+      <p id="renameError" class="error small" role="alert"></p>
+      <div class="dlg-actions">
+        <button type="button" class="btn ghost" id="btnRenameCancel">Cancelar</button>
+        <button type="submit" class="btn primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Ajustes -->
   <dialog id="dlgSettings" class="dlg">
     <h2>Ajustes</h2>
