@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FotoRDENA</title>
+  <meta name="description" content="Ordena tus fotos y vídeos por año, viaje y lugar. Copia, nunca borra.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='14' width='40' height='34' rx='4' fill='%23fff' transform='rotate(-10 30 31)'/%3E%3Crect x='14' y='16' width='40' height='34' rx='4' fill='%23a78bfa'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <div>
+          <h1 id="title">FotoRDENA</h1>
+          <p id="subtitle" class="muted">Elige la carpeta con tus fotos en bruto para empezar</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btnOrigin" class="btn">📂 Carpeta de origen</button>
+        <button id="btnDest" class="btn">📥 Carpeta de destino</button>
+        <button id="btnAnalyze" class="btn primary" disabled>Analizar</button>
+        <button id="btnDemo" class="btn ghost">Demo</button>
+        <button id="btnSettings" class="btn ghost icon" title="Ajustes" aria-label="Ajustes">⚙️</button>
+      </div>
+    </header>
+
+    <section class="counters" aria-label="Resumen">
+      <div class="counter"><span class="num" id="cTotal">0</span><span class="lbl">Total</span></div>
+      <div class="counter"><span class="num" id="cPhotos">0</span><span class="lbl">Fotos ordenadas</span></div>
+      <div class="counter"><span class="num" id="cVideos">0</span><span class="lbl">Vídeos</span></div>
+      <div class="counter warn"><span class="num" id="cDelete">0</span><span class="lbl">Para borrar</span></div>
+      <div class="counter"><span class="num" id="cDups">0</span><span class="lbl">Duplicados</span></div>
+    </section>
+
+    <main class="stage">
+      <aside class="column" aria-label="Viajes y salidas">
+        <h2>📍 Viajes y salidas</h2>
+        <div id="tripCards" class="cards"><p class="empty">Aquí aparecerán tus viajes</p></div>
+      </aside>
+
+      <section class="center" id="center">
+        <div class="pile-hint" id="pileHint">
+          <div class="paths">
+            <div><b>Origen</b><span id="originName">sin elegir</span></div>
+            <div><b>Destino</b><span id="destName">sin elegir</span></div>
+          </div>
+          <p class="muted small">Las fotos originales nunca se tocan: FotoRDENA solo copia.</p>
+        </div>
+        <div class="progress" id="progress" hidden>
+          <div class="bar"><span id="progressBar"></span></div>
+          <p id="progressText" class="small"></p>
+        </div>
+        <div class="center-actions">
+          <button id="btnSort" class="btn primary big" hidden>Ordenar <kbd>espacio</kbd></button>
+          <button id="btnReplay" class="btn ghost" hidden>Repetir <kbd>R</kbd></button>
+          <button id="btnPreview" class="btn" hidden>Ver carpetas</button>
+        </div>
+      </section>
+
+      <aside class="column" aria-label="Casa y limpieza">
+        <h2>🏠 Casa y limpieza</h2>
+        <div id="otherCards" class="cards"><p class="empty">Sin clasificar, sin lugar, para borrar y duplicados</p></div>
+      </aside>
+    </main>
+  </div>
+
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <!-- Vista previa y copia -->
+  <dialog id="dlgPreview" class="dlg">
+    <h2>Carpetas que se van a crear</h2>
+    <p class="muted small" id="previewDest"></p>
+    <pre id="previewTree" class="tree"></pre>
+    <div class="progress" id="copyProgress" hidden>
+      <div class="bar"><span id="copyBar"></span></div>
+      <p id="copyText" class="small"></p>
+    </div>
+    <div class="dlg-actions">
+      <button class="btn ghost" id="btnClosePreview">Cerrar</button>
+      <button class="btn primary" id="btnCopy">Copiar</button>
+    </div>
+  </dialog>
+
+  <!-- Detalle de una tarjeta -->
+  <dialog id="dlgCard" class="dlg">
+    <h2 id="cardTitle"></h2>
+    <p class="muted small" id="cardPath"></p>
+    <div id="cardList" class="file-list"></div>
+    <div class="dlg-actions"><button class="btn" id="btnCloseCard">Cerrar</button></div>
+  </dialog>
+
+  <!-- Ajustes -->
+  <dialog id="dlgSettings" class="dlg">
+    <h2>Ajustes</h2>
+    <h3>Zonas de casa → «SIN CLASIFICAR»</h3>
+    <div id="zoneList"></div>
+    <button class="btn ghost small" id="btnAddZone">+ Añadir zona</button>
+    <h3>Viajes</h3>
+    <label class="field">Horas sin fotos (y cambiando de sitio) para empezar un viaje nuevo
+      <input type="number" id="setGap" min="1" step="1"></label>
+    <label class="field">Días sin fotos que siempre cortan un viaje
+      <input type="number" id="setMaxGap" min="1" step="1"></label>
+    <div class="dlg-actions">
+      <button class="btn ghost" id="btnResetSettings">Valores por defecto</button>
+      <button class="btn primary" id="btnSaveSettings">Guardar</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

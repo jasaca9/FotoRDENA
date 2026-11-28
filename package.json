@@ -1,0 +1,10 @@
+{
+  "name": "fotordena",
+  "private": true,
+  "type": "module",
+  "description": "Ordena fotos y vídeos por año, viaje y lugar. Copia, nunca borra.",
+  "scripts": {
+    "test": "node --test tests/grouping.test.mjs",
+    "start": "python3 -m http.server 8000"
+  }
+}
