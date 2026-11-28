@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import { groupItems, buildPaths, chooseTripName, isHome } from '../js/grouping.js';
 import { DEFAULT_SETTINGS } from '../js/config.js';
 
-const S = DEFAULT_SETTINGS;
+const HOME_A = { lat: 40.4168, lon: -3.7038 }; // zonas de prueba
+const HOME_B = { lat: 40.3, lon: -3.8 };
+const S = { ...DEFAULT_SETTINGS, homeZones: [
+  { name: 'Casa A', ...HOME_A, radiusKm: 20 },
+  { name: 'Casa B', ...HOME_B, radiusKm: 20 },
+] };
 const d = (s) => new Date(s);
 const LONDON = { lat: 51.5074, lon: -0.1278 };
-const VALLADOLID = { lat: 41.6523, lon: -4.7245 };
-const ARROYO = { lat: 41.61, lon: -4.798 };
+const HOME_A_PT = HOME_A;
+const HOME_B_PT = { lat: 40.31, lon: -3.79 };
 const CHAMONIX = { lat: 45.9237, lon: 6.8694 };
 const ZERMATT = { lat: 46.0207, lon: 7.7491 };
 
@@ -18,9 +23,9 @@ function run(items, names = {}) {
   return { g, paths: Object.fromEntries([...paths].map(([k, v]) => [k, v.join('/')])) };
 }
 
-test('zona de casa: Valladolid y Arroyo', () => {
-  assert.ok(isHome(VALLADOLID, S));
-  assert.ok(isHome(ARROYO, S));
+test('zona de casa: las dos zonas configuradas', () => {
+  assert.ok(isHome(HOME_A_PT, S));
+  assert.ok(isHome(HOME_B_PT, S));
   assert.ok(!isHome(LONDON, S));
 });
 
@@ -39,7 +44,7 @@ test('una semana en Londres es un solo viaje, con fotos y vídeos separados', ()
 test('casa va a SIN CLASIFICAR y corta los viajes', () => {
   const items = [
     { id: 'a', kind: 'photo', date: d('2026-03-10T10:00'), ...LONDON },
-    { id: 'h', kind: 'video', date: d('2026-03-11T10:00'), ...VALLADOLID },
+    { id: 'h', kind: 'video', date: d('2026-03-11T10:00'), ...HOME_A_PT },
     { id: 'b', kind: 'photo', date: d('2026-03-12T10:00'), ...LONDON },
   ];
   const { g, paths } = run(items, ['Londres', 'Londres']);
@@ -63,7 +68,7 @@ test('sin GPS: se asigna por cercanía en el tiempo, o SinLugar', () => {
   const items = [
     { id: 'a', kind: 'photo', date: d('2026-03-10T10:00'), ...LONDON },
     { id: 'n1', kind: 'photo', date: d('2026-03-10T12:00') },
-    { id: 'h', kind: 'photo', date: d('2026-05-01T10:00'), ...VALLADOLID },
+    { id: 'h', kind: 'photo', date: d('2026-05-01T10:00'), ...HOME_A_PT },
     { id: 'n2', kind: 'photo', date: d('2026-05-01T11:00') },
     { id: 'n3', kind: 'video', date: d('2026-08-15T11:00') },
   ];

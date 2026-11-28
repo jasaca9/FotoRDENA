@@ -4,9 +4,9 @@ import { readMeta } from './metadata.js';
 import { analyzePhoto } from './quality.js';
 import { supportsFolders, pickFolder, scanFolder, fingerprint, copyFile } from './files.js';
 import { groupItems, buildPaths, chooseTripName } from './grouping.js';
-import { placesForTrip } from './geocode.js';
+import { placesForTrip, searchPlace } from './geocode.js';
 import { PileAnimation, videoThumb } from './animation.js';
-import { makeDemoItems, demoPlaceFor } from './demo.js';
+import { makeDemoItems, demoPlaceFor, DEMO_HOME_ZONES } from './demo.js';
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -204,6 +204,9 @@ async function checkFolders() {
 async function analyze() {
   state.phase = 'analyzing'; state.demo = false;
   updateButtons();
+  if (!state.settings.homeZones.length) {
+    toast('Aún no has añadido tu zona de casa en Ajustes ⚙️: las fotos de casa saldrán como un viaje más.', 7000);
+  }
   anim.clear();
   state.items = [];
   $('tripCards').innerHTML = '<p class="empty">Analizando…</p>';
@@ -276,9 +279,9 @@ async function analyze() {
 }
 
 /** Agrupa, pone nombre a los viajes y calcula la carpeta de cada archivo. */
-async function planFolders(P, getPlaces) {
+async function planFolders(P, getPlaces, settings = state.settings) {
   const unique = state.items.filter((i) => !i.dupOf);
-  const grouping = groupItems(unique, state.settings);
+  const grouping = groupItems(unique, settings);
   const names = new Map();
   let k = 0;
   for (const trip of grouping.trips) {
@@ -447,7 +450,7 @@ async function demo() {
     await new Promise((r) => setTimeout(r, 18));
   }
   state.items = items;
-  await planFolders(null, async (trip) => trip.items.filter((i) => Number.isFinite(i.lat)).map((i) => demoPlaceFor(i.lat, i.lon)));
+  await planFolders(null, async (trip) => trip.items.filter((i) => Number.isFinite(i.lat)).map((i) => demoPlaceFor(i.lat, i.lon)), { ...state.settings, homeZones: DEMO_HOME_ZONES });
   finishAnalysis();
 }
 
@@ -458,14 +461,22 @@ function renderZones() {
   state.draftZones.forEach((z, i) => {
     const row = document.createElement('div');
     row.className = 'zone';
-    row.innerHTML = `<input placeholder="Nombre" aria-label="Nombre"><input type="number" step="0.0001" aria-label="Latitud" placeholder="Latitud"><input type="number" step="0.0001" aria-label="Longitud" placeholder="Longitud"><input type="number" min="1" aria-label="Radio en km" title="Radio (km)"><button class="btn ghost small" aria-label="Quitar">✕</button>`;
+    row.innerHTML = `<input placeholder="Nombre" aria-label="Nombre"><input type="number" step="0.0001" aria-label="Latitud" placeholder="Latitud"><input type="number" step="0.0001" aria-label="Longitud" placeholder="Longitud"><input type="number" min="1" aria-label="Radio en km" title="Radio (km)"><span class="zone-btns"><button class="btn ghost small" data-act="find" title="Buscar coordenadas por el nombre" aria-label="Buscar">🔎</button><button class="btn ghost small" data-act="del" aria-label="Quitar">✕</button></span>`;
     const [n, la, lo, ra] = row.querySelectorAll('input');
     n.value = z.name; la.value = z.lat; lo.value = z.lon; ra.value = z.radiusKm;
     n.oninput = () => { z.name = n.value; };
     la.oninput = () => { z.lat = parseFloat(la.value); };
     lo.oninput = () => { z.lon = parseFloat(lo.value); };
     ra.oninput = () => { z.radiusKm = parseFloat(ra.value); };
-    row.querySelector('button').onclick = () => { state.draftZones.splice(i, 1); renderZones(); };
+    row.querySelector('[data-act=del]').onclick = () => { state.draftZones.splice(i, 1); renderZones(); };
+    row.querySelector('[data-act=find]').onclick = async () => {
+      if (!z.name) return toast('Escribe primero el nombre del lugar, por ejemplo tu ciudad o pueblo.');
+      const found = await searchPlace(z.name);
+      if (!found) return toast('No he encontrado ese lugar. Prueba con el nombre y la provincia.');
+      z.lat = found.lat; z.lon = found.lon;
+      la.value = found.lat; lo.value = found.lon;
+      toast(`Encontrado: ${found.label}`, 6000);
+    };
     list.append(row);
   });
 }
@@ -518,3 +529,6 @@ if (!supportsFolders()) {
 }
 updateButtons();
 renderCounters();
+if (supportsFolders() && !state.settings.homeZones.length) {
+  $('subtitle').textContent = 'Primero añade tu zona de casa en Ajustes ⚙️ y después elige la carpeta con tus fotos en bruto.';
+}

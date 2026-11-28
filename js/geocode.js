@@ -73,3 +73,17 @@ export async function placesForTrip(items, maxPoints = 12, onStep) {
     return best?.place || null;
   });
 }
+
+/** Busca un lugar por nombre (para las zonas de casa en Ajustes). Devuelve { lat, lon, label } o null. */
+export async function searchPlace(text) {
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&q=${encodeURIComponent(text)}`;
+  try {
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!res.ok) return null;
+    const [first] = await res.json();
+    if (!first) return null;
+    return { lat: +(+first.lat).toFixed(4), lon: +(+first.lon).toFixed(4), label: first.display_name };
+  } catch {
+    return null;
+  }
+}

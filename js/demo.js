@@ -6,9 +6,12 @@ const PLACES = {
   chamonix: { lat: 45.924, lon: 6.869, place: { city: 'Chamonix', county: 'Alta Saboya', state: 'Auvernia-Ródano-Alpes', country: 'Francia' } },
   annecy: { lat: 45.899, lon: 6.129, place: { city: 'Annecy', county: 'Alta Saboya', state: 'Auvernia-Ródano-Alpes', country: 'Francia' } },
   sevilla: { lat: 37.389, lon: -5.984, place: { city: 'Sevilla', county: 'Sevilla', state: 'Andalucía', country: 'España' } },
-  valladolid: { lat: 41.652, lon: -4.724 },
-  arroyo: { lat: 41.612, lon: -4.795 },
+  // Casa ficticia de la demo (Zaragoza)
+  home: { lat: 41.649, lon: -0.889 },
+  home2: { lat: 41.62, lon: -0.95 },
 };
+
+export const DEMO_HOME_ZONES = [{ name: 'Casa (demo)', lat: 41.649, lon: -0.889, radiusKm: 20 }];
 
 export function demoPlaceFor(lat, lon) {
   let best = null, bd = Infinity;
@@ -82,14 +85,14 @@ export function makeDemoItems() {
 
   for (let i = 0; i < 8; i++) add({ name: `IMG_${1500 + i}.JPG`, date: day('2025-12-05T10:00', i * 6), ...jitter(PLACES.sevilla), thumb: draw(i % 3 ? 'city' : 'sunset', r) });
 
-  for (let i = 0; i < 12; i++) add({ name: `IMG_${4000 + i}.JPG`, date: day('2026-01-15T17:00', i * 30), ...jitter(i % 2 ? PLACES.valladolid : PLACES.arroyo), thumb: draw('home', r) });
-  for (let i = 0; i < 2; i++) add({ name: `VID_${4100 + i}.MP4`, kind: 'video', date: day('2026-04-20T17:00', i * 30), ...jitter(PLACES.valladolid), thumb: draw('home', r) });
+  for (let i = 0; i < 12; i++) add({ name: `IMG_${4000 + i}.JPG`, date: day('2026-01-15T17:00', i * 30), ...jitter(i % 2 ? PLACES.home : PLACES.home2), thumb: draw('home', r) });
+  for (let i = 0; i < 2; i++) add({ name: `VID_${4100 + i}.MP4`, kind: 'video', date: day('2026-04-20T17:00', i * 30), ...jitter(PLACES.home), thumb: draw('home', r) });
 
   for (let i = 0; i < 4; i++) add({ name: `IMG_${5000 + i}.JPG`, date: day('2026-08-15T12:00', i * 2), thumb: draw('beach', r) }); // sin GPS, sin pistas
 
   for (let i = 0; i < 6; i++) add({ name: `Screenshot_2026031${i}-101500.png`, date: day('2026-03-1' + i + 'T10:15', 0), thumb: draw('screen', r), toDelete: true, reasons: ['nombre de captura', 'PNG sin datos de cámara'] });
   for (let i = 0; i < 3; i++) add({ name: `IMG_${6000 + i}.JPG`, date: day('2026-07-05T21:00', i), ...jitter(PLACES.chamonix), thumb: draw('blurry', r), toDelete: true, reasons: ['movida o desenfocada'] });
-  for (let i = 0; i < 2; i++) add({ name: `IMG_${6100 + i}.JPG`, date: day('2026-02-01T23:00', i), ...jitter(PLACES.valladolid), thumb: draw('dark', r), toDelete: true, reasons: ['muy oscura'] });
+  for (let i = 0; i < 2; i++) add({ name: `IMG_${6100 + i}.JPG`, date: day('2026-02-01T23:00', i), ...jitter(PLACES.home), thumb: draw('dark', r), toDelete: true, reasons: ['muy oscura'] });
 
   // Duplicados: copias de fotos de Londres en otra subcarpeta
   for (let i = 0; i < 4; i++) {

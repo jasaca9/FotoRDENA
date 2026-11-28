@@ -14,7 +14,7 @@
    - Se separan grupos por huecos de tiempo y saltos grandes de ubicación.
    - El nombre se adapta al recorrido: ciudad si todo es en una ciudad; región/zona si se recorre una zona; país si se recorre un país.
    - Nombres de lugar mediante **reglas automáticas** (geocodificación inversa con OpenStreetMap; solo se envían coordenadas). Sin IA.
-6. **Zona de casa** (`FOTOS AAAA/SIN CLASIFICAR/`): lo tomado a menos de ~20 km de Arroyo de la Encomienda o Valladolid. Zonas configurables en ajustes.
+6. **Zona de casa** (`FOTOS AAAA/SIN CLASIFICAR/`): lo tomado cerca de casa (por defecto, 20 km alrededor de cada zona). Las zonas se configuran en **Ajustes** y se guardan solo en el navegador del usuario, no en el código.
 7. **Sin GPS**: se asignan al grupo de las fotos con GPS tomadas en fechas/horas cercanas. Si no es posible: `FOTOS AAAA/SinLugar_Mes_AA/`.
 8. **Fotos y vídeos separados**: dentro de cada carpeta de grupo (incluidas `SIN CLASIFICAR` y `SinLugar_…`) hay `FOTOS/` y `VIDEOS/`.
 9. **Duplicados**: una misma foto (mismo contenido) se copia solo una vez.

@@ -2,11 +2,9 @@
 // cambiar desde la pantalla de Ajustes (se guardan en el navegador).
 
 export const DEFAULT_SETTINGS = {
-  // Regla 6: zonas de casa -> carpeta "SIN CLASIFICAR"
-  homeZones: [
-    { name: 'Valladolid', lat: 41.6523, lon: -4.7245, radiusKm: 20 },
-    { name: 'Arroyo de la Encomienda', lat: 41.6100, lon: -4.7980, radiusKm: 20 },
-  ],
+  // Regla 6: zonas de casa -> carpeta "SIN CLASIFICAR".
+  // Vacío a propósito: cada usuario añade las suyas en Ajustes (se guardan solo en su navegador).
+  homeZones: [],
   // Regla 5: cuándo empieza un viaje/salida nuevo
   tripGapHours: 48,          // más de este tiempo sin fotos Y habiendo cambiado de sitio => grupo nuevo
   tripSamePlaceKm: 50,       // "mismo sitio": un hueco largo aquí no corta el viaje...

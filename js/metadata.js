@@ -81,7 +81,7 @@ async function findMoov(file) {
   return null;
 }
 
-/** Parsea coordenadas ISO 6709, p. ej. "+41.6523-004.7245+700.000/" */
+/** Parsea coordenadas ISO 6709, p. ej. "+40.4168-003.7038+650.000/" */
 export function parseIso6709(s) {
   const m = s.match(/([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)/);
   if (!m) return null;
