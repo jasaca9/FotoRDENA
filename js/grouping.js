@@ -32,10 +32,32 @@ export function shortYear(date) {
   return String(date.getFullYear()).slice(-2);
 }
 
+const DAY = 24 * HOUR;
+
+/**
+ * Fechas clave (cumpleaños, aniversarios...). Si la foto se hizo ese día (± margen),
+ * devuelve { label, year }: la carpeta será p. ej. "Cumple Lucía 2026".
+ * keyDates: [{ type: 'Cumple', name: 'Lucía', day: 14, month: 5 }]
+ */
+export function matchKeyDate(date, keyDates = [], marginDays = 0) {
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const t = startOfDay(date);
+  for (const k of keyDates) {
+    if (!k || !k.name || !(k.day >= 1 && k.day <= 31) || !(k.month >= 1 && k.month <= 12)) continue;
+    for (const y of [date.getFullYear() - 1, date.getFullYear(), date.getFullYear() + 1]) {
+      const kd = new Date(y, k.month - 1, k.day).getTime();
+      if (Math.abs(Math.round((t - kd) / DAY)) <= marginDays) {
+        return { label: `${(k.type || 'Cumple').trim()} ${k.name.trim()} ${y}`, year: y };
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * Clasifica los items en grupos.
  * Devuelve { assignments: Map<id, {type, groupKey}>, trips: Trip[] }
- *   type: 'delete' | 'home' | 'trip' | 'noplace'
+ *   type: 'delete' | 'keydate' | 'home' | 'trip' | 'noplace'
  *   Trip: { key, items: item[], start: Date, end: Date }
  */
 export function groupItems(items, settings) {
@@ -43,10 +65,13 @@ export function groupItems(items, settings) {
   const sorted = [...items].sort((a, b) => a.date - b.date);
 
   // Regla 4: capturas y mala calidad primero, no participan en los viajes.
+  // Fechas clave (cumpleaños...): tienen prioridad sobre casa y viajes.
   const candidates = [];
   for (const it of sorted) {
-    if (it.toDelete) assignments.set(it.id, { type: 'delete' });
-    else candidates.push(it);
+    if (it.toDelete) { assignments.set(it.id, { type: 'delete' }); continue; }
+    const kd = matchKeyDate(it.date, settings.keyDates, settings.keyDateMarginDays || 0);
+    if (kd) { assignments.set(it.id, { type: 'keydate', label: kd.label, year: kd.year }); continue; }
+    candidates.push(it);
   }
 
   // Línea temporal de items con GPS: casa o fuera.
@@ -174,6 +199,9 @@ export function buildPaths(items, grouping, tripNames) {
     switch (a.type) {
       case 'delete':
         paths.set(id, [yearDir, FOLDERS.toDelete]);
+        break;
+      case 'keydate':
+        paths.set(id, [`${FOLDERS.yearPrefix}${a.year}`, safeFolderName(a.label), kindFolder(it)]);
         break;
       case 'home':
         paths.set(id, [yearDir, FOLDERS.home, kindFolder(it)]);

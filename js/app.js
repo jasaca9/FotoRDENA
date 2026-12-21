@@ -6,7 +6,7 @@ import { supportsFolders, pickFolder, scanFolder, fingerprint, copyFile } from '
 import { groupItems, buildPaths, chooseTripName, safeFolderName } from './grouping.js';
 import { placesForTrip, searchPlace } from './geocode.js';
 import { PileAnimation, videoThumb } from './animation.js';
-import { makeDemoItems, demoPlaceFor, DEMO_HOME_ZONES } from './demo.js';
+import { makeDemoItems, demoPlaceFor, DEMO_HOME_ZONES, DEMO_KEY_DATES } from './demo.js';
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -76,7 +76,7 @@ function cardKeyOf(item) {
 
 const canEdit = () => state.phase === 'ready' || state.phase === 'sorted';
 const isGroup = (c) => c.type !== 'dup';                       // se puede renombrar
-const isMergeable = (c) => ['trip', 'home', 'noplace'].includes(c.type); // se puede juntar
+const isMergeable = (c) => ['trip', 'keydate', 'home', 'noplace'].includes(c.type); // se puede juntar
 
 /** (Re)crea las tarjetas a partir de la carpeta de cada archivo. */
 function buildCards() {
@@ -102,15 +102,16 @@ function buildCards() {
   }
   const rank = { home: 1, noplace: 2, delete: 3, dup: 4 };
   const cards = [...state.cards.values()];
-  const trips = cards.filter((c) => c.type === 'trip').sort((a, b) => a.firstDate - b.firstDate);
-  const others = cards.filter((c) => c.type !== 'trip').sort((a, b) => (a.yearDir.localeCompare(b.yearDir)) || rank[a.type] - rank[b.type] || a.firstDate - b.firstDate);
+  const left = (c) => c.type === 'trip' || c.type === 'keydate';
+  const trips = cards.filter(left).sort((a, b) => a.firstDate - b.firstDate);
+  const others = cards.filter((c) => !left(c)).sort((a, b) => (a.yearDir.localeCompare(b.yearDir)) || rank[a.type] - rank[b.type] || a.firstDate - b.firstDate);
   for (const c of trips) $('tripCards').append(makeCardEl(c));
   for (const c of others) $('otherCards').append(makeCardEl(c));
-  if (!trips.length) $('tripCards').innerHTML = '<p class="empty">No se han encontrado viajes</p>';
+  if (!trips.length) $('tripCards').innerHTML = '<p class="empty">No se han encontrado viajes ni fechas clave</p>';
   if (!others.length) $('otherCards').innerHTML = '<p class="empty">Nada por aquí</p>';
 }
 
-const ICON = { trip: '📍', home: '🏠', noplace: '❓', delete: '🗑️', dup: '♊' };
+const ICON = { keydate: '🎂', trip: '📍', home: '🏠', noplace: '❓', delete: '🗑️', dup: '♊' };
 let dragging = null;
 
 function makeCardEl(c) {
@@ -594,7 +595,7 @@ async function demo() {
     await new Promise((r) => setTimeout(r, 18));
   }
   state.items = items;
-  await planFolders(null, async (trip) => trip.items.filter((i) => Number.isFinite(i.lat)).map((i) => demoPlaceFor(i.lat, i.lon)), { ...state.settings, homeZones: DEMO_HOME_ZONES });
+  await planFolders(null, async (trip) => trip.items.filter((i) => Number.isFinite(i.lat)).map((i) => demoPlaceFor(i.lat, i.lon)), { ...state.settings, homeZones: DEMO_HOME_ZONES, keyDates: DEMO_KEY_DATES, keyDateMarginDays: 0 });
   finishAnalysis();
 }
 
@@ -625,9 +626,37 @@ function renderZones() {
   });
 }
 
+const MONTH_NAMES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+function renderKeyDates() {
+  const list = $('keyDateList');
+  list.innerHTML = '';
+  if (!state.draftKeyDates.length) {
+    list.innerHTML = '<p class="empty">Aún no hay fechas. Añade, por ejemplo, el cumpleaños de cada persona de la familia.</p>';
+  }
+  state.draftKeyDates.forEach((k, i) => {
+    const row = document.createElement('div');
+    row.className = 'keydate';
+    row.innerHTML = `<input list="keyDateTypes" aria-label="Tipo" placeholder="Cumple"><input aria-label="Nombre" placeholder="Nombre"><input type="number" min="1" max="31" aria-label="Día" placeholder="Día"><select aria-label="Mes"></select><button class="btn ghost small" aria-label="Quitar">✕</button>`;
+    const [ty, nm, dy] = row.querySelectorAll('input');
+    const mo = row.querySelector('select');
+    MONTH_NAMES.forEach((m, j) => mo.add(new Option(m, j + 1)));
+    ty.value = k.type || 'Cumple'; nm.value = k.name || ''; dy.value = k.day || ''; mo.value = k.month || 1;
+    ty.oninput = () => { k.type = ty.value; };
+    nm.oninput = () => { k.name = nm.value; };
+    dy.oninput = () => { k.day = parseInt(dy.value, 10); };
+    mo.onchange = () => { k.month = parseInt(mo.value, 10); };
+    row.querySelector('button').onclick = () => { state.draftKeyDates.splice(i, 1); renderKeyDates(); };
+    list.append(row);
+  });
+}
+
 function openSettings() {
   state.draftZones = structuredClone(state.settings.homeZones);
   renderZones();
+  state.draftKeyDates = structuredClone(state.settings.keyDates || []);
+  renderKeyDates();
+  $('setKeyMargin').value = state.settings.keyDateMarginDays ?? 0;
   $('setGap').value = state.settings.tripGapHours;
   $('setMaxGap').value = state.settings.tripMaxGapDays;
   $('dlgSettings').showModal();
@@ -635,9 +664,19 @@ function openSettings() {
 
 function saveSettingsFromForm() {
   const zones = state.draftZones.filter((z) => z.name && Number.isFinite(z.lat) && Number.isFinite(z.lon) && z.radiusKm > 0);
+  const bad = state.draftKeyDates.find((k) => !k.name?.trim() || !(k.day >= 1 && k.day <= 31));
+  if (bad) {
+    toast('Revisa las fechas clave: cada una necesita un nombre y un día entre 1 y 31.', 6000);
+    return;
+  }
+  const keyDates = state.draftKeyDates.map((k) => ({
+    type: (k.type || 'Cumple').trim() || 'Cumple', name: k.name.trim(), day: k.day, month: k.month || 1,
+  }));
   state.settings = {
     ...state.settings,
     homeZones: zones,
+    keyDates,
+    keyDateMarginDays: Math.min(7, Math.max(0, parseInt($('setKeyMargin').value, 10) || 0)),
     tripGapHours: Math.max(1, parseFloat($('setGap').value) || DEFAULT_SETTINGS.tripGapHours),
     tripMaxGapDays: Math.max(1, parseFloat($('setMaxGap').value) || DEFAULT_SETTINGS.tripMaxGapDays),
   };
@@ -661,7 +700,9 @@ $('btnRenameCancel').onclick = () => $('dlgRename').close();
 $('formRename').addEventListener('submit', (e) => { e.preventDefault(); applyRename(); });
 $('btnSettings').onclick = openSettings;
 $('btnSaveSettings').onclick = saveSettingsFromForm;
-$('btnResetSettings').onclick = () => { state.draftZones = structuredClone(DEFAULT_SETTINGS.homeZones); renderZones(); $('setGap').value = DEFAULT_SETTINGS.tripGapHours; $('setMaxGap').value = DEFAULT_SETTINGS.tripMaxGapDays; };
+$('btnAddKeyDate').onclick = () => { state.draftKeyDates.push({ type: 'Cumple', name: '', day: '', month: 1 }); renderKeyDates(); };
+// "Valores por defecto" solo restablece los números; no borra tus zonas ni tus fechas clave
+$('btnResetSettings').onclick = () => { $('setKeyMargin').value = DEFAULT_SETTINGS.keyDateMarginDays; $('setGap').value = DEFAULT_SETTINGS.tripGapHours; $('setMaxGap').value = DEFAULT_SETTINGS.tripMaxGapDays; };
 $('btnAddZone').onclick = () => { state.draftZones.push({ name: '', lat: '', lon: '', radiusKm: 20 }); renderZones(); };
 
 document.addEventListener('keydown', (e) => {

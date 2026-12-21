@@ -37,7 +37,7 @@
 
     <main class="stage">
       <aside class="column" aria-label="Viajes y salidas">
-        <h2>📍 Viajes y salidas</h2>
+        <h2>📍 Viajes, salidas y fechas</h2>
         <div id="tripCards" class="cards"><p class="empty">Aquí aparecerán tus viajes</p></div>
       </aside>
 
@@ -114,6 +114,13 @@
     <p class="muted small">Escribe el nombre de tu ciudad o pueblo y pulsa 🔎 para rellenar las coordenadas. Se guardan solo en este navegador.</p>
     <div id="zoneList"></div>
     <button class="btn ghost small" id="btnAddZone">+ Añadir zona</button>
+    <h3>Fechas clave → «Cumple Nombre AAAA»</h3>
+    <p class="muted small">Las fotos y vídeos de ese día van a su propia carpeta dentro de «FOTOS AAAA», por ejemplo «Cumple Lucía 2026». Se guardan solo en este navegador.</p>
+    <div id="keyDateList"></div>
+    <datalist id="keyDateTypes"><option value="Cumple"><option value="Aniversario"><option value="Santo"><option value="Navidad"></datalist>
+    <button class="btn ghost small" id="btnAddKeyDate">+ Añadir fecha</button>
+    <label class="field inline">Días de margen antes y después (p. ej. 1 si la fiesta fue al día siguiente)
+      <input type="number" id="setKeyMargin" min="0" max="7" step="1"></label>
     <h3>Viajes</h3>
     <label class="field">Horas sin fotos (y cambiando de sitio) para empezar un viaje nuevo
       <input type="number" id="setGap" min="1" step="1"></label>

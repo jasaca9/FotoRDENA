@@ -5,6 +5,10 @@ export const DEFAULT_SETTINGS = {
   // Regla 6: zonas de casa -> carpeta "SIN CLASIFICAR".
   // Vacío a propósito: cada usuario añade las suyas en Ajustes (se guardan solo en su navegador).
   homeZones: [],
+  // Fechas clave -> carpeta "Cumple Nombre AAAA" (se añaden en Ajustes, solo en el navegador).
+  // Ejemplo: { type: 'Cumple', name: 'Lucía', day: 14, month: 5 }
+  keyDates: [],
+  keyDateMarginDays: 0,      // días antes/después que también cuentan (p. ej. la fiesta el fin de semana)
   // Regla 5: cuándo empieza un viaje/salida nuevo
   tripGapHours: 48,          // más de este tiempo sin fotos Y habiendo cambiado de sitio => grupo nuevo
   tripSamePlaceKm: 50,       // "mismo sitio": un hueco largo aquí no corta el viaje...

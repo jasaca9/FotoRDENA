@@ -155,6 +155,11 @@ kbd { font: 600 11px var(--font); padding: 2px 6px; border-radius: 6px; backgrou
 input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font: inherit; min-width: 0; }
 .zone { display: grid; grid-template-columns: 2fr 1fr 1fr 70px auto; gap: 6px; margin-bottom: 6px; }
 .zone-btns { display: flex; gap: 4px; }
+.keydate { display: grid; grid-template-columns: 1.1fr 1.6fr 64px 1.3fr auto; gap: 6px; margin-bottom: 6px; }
+select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 8px 6px; font: inherit; min-width: 0; }
+.dlg { overflow: auto; }
+.field.inline { margin-top: 8px; }
+.card.keydate .count { color: var(--accent-2); }
 
 .toast:not([hidden]) {
   display: flex; align-items: center; gap: 12px;
@@ -174,4 +179,5 @@ input { background: var(--bg); color: var(--text); border: 1px solid var(--line)
   .center { min-height: 420px; order: -1; }
   .column { max-height: 320px; }
   .zone { grid-template-columns: 1fr 1fr; }
+  .keydate { grid-template-columns: 1fr 1fr; }
 }

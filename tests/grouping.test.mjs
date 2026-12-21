@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupItems, buildPaths, chooseTripName, isHome } from '../js/grouping.js';
+import { groupItems, buildPaths, chooseTripName, isHome, matchKeyDate } from '../js/grouping.js';
 import { DEFAULT_SETTINGS } from '../js/config.js';
 
 const HOME_A = { lat: 40.4168, lon: -3.7038 }; // zonas de prueba
@@ -98,4 +98,29 @@ test('nombre del viaje: ciudad, si no región, si no país', () => {
     { city: 'Zermatt', county: 'Visp', state: 'Valais', country: 'Suiza' },
   ];
   assert.equal(chooseTripName(mixed), 'Francia-Suiza');
+});
+
+test('fechas clave: "Cumple Nombre AAAA" con prioridad sobre casa y viajes', () => {
+  const KS = { ...S, keyDates: [{ type: 'Cumple', name: 'Lucía', day: 14, month: 5 }] };
+  const items = [
+    { id: 'c1', kind: 'photo', date: d('2026-05-14T18:00'), ...HOME_A_PT },
+    { id: 'c2', kind: 'video', date: d('2026-05-14T19:00') },
+    { id: 'c3', kind: 'photo', date: d('2025-05-14T12:00'), ...LONDON },
+    { id: 'x', kind: 'photo', date: d('2026-05-15T12:00'), ...HOME_A_PT },
+    { id: 'b', kind: 'photo', date: d('2026-05-14T12:00'), toDelete: true },
+  ];
+  const g = groupItems(items, KS);
+  const paths = Object.fromEntries([...buildPaths(items, g, new Map())].map(([k, v]) => [k, v.join('/')]));
+  assert.equal(paths.c1, 'FOTOS 2026/Cumple Lucía 2026/FOTOS');
+  assert.equal(paths.c2, 'FOTOS 2026/Cumple Lucía 2026/VIDEOS');
+  assert.equal(paths.c3, 'FOTOS 2025/Cumple Lucía 2025/FOTOS');
+  assert.equal(paths.x, 'FOTOS 2026/SIN CLASIFICAR/FOTOS');
+  assert.equal(paths.b, 'FOTOS 2026/FOTOS PARA BORRAR');
+});
+
+test('fechas clave: margen de días y cambio de año', () => {
+  const k = [{ type: 'Aniversario', name: 'boda', day: 31, month: 12 }];
+  assert.equal(matchKeyDate(d('2027-01-01T10:00'), k, 0), null);
+  assert.deepEqual(matchKeyDate(d('2027-01-01T10:00'), k, 1), { label: 'Aniversario boda 2026', year: 2026 });
+  assert.equal(matchKeyDate(d('2026-12-29T10:00'), k, 1), null);
 });

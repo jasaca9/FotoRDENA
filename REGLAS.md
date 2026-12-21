@@ -19,6 +19,7 @@
 8. **Fotos y vídeos separados**: dentro de cada carpeta de grupo (incluidas `SIN CLASIFICAR` y `SinLugar_…`) hay `FOTOS/` y `VIDEOS/`.
 9. **Duplicados**: una misma foto (mismo contenido) se copia solo una vez.
 10. **Nombres de archivo**: se mantiene el original. Si dos archivos distintos coinciden en nombre en la misma carpeta, se añade sufijo: `IMG_1234 (2).jpg`.
+11. **Fechas clave** (`FOTOS AAAA/Cumple Nombre AAAA/`): cumpleaños, aniversarios u otras fechas que el usuario añade en **Ajustes** (tipo, nombre, día y mes). Las fotos y vídeos de ese día, con un margen opcional de días antes y después, van a su carpeta, con `FOTOS/` y `VIDEOS/` dentro. Tienen prioridad sobre la zona de casa y los viajes, pero no sobre «FOTOS PARA BORRAR». Se guardan solo en el navegador del usuario.
 
 ## Estructura de ejemplo
 ```

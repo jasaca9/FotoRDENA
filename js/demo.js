@@ -11,6 +11,7 @@ const PLACES = {
   home2: { lat: 41.62, lon: -0.95 },
 };
 
+export const DEMO_KEY_DATES = [{ type: 'Cumple', name: 'Lucía', day: 20, month: 4 }];
 export const DEMO_HOME_ZONES = [{ name: 'Casa (demo)', lat: 41.649, lon: -0.889, radiusKm: 20 }];
 
 export function demoPlaceFor(lat, lon) {
@@ -86,6 +87,7 @@ export function makeDemoItems() {
   for (let i = 0; i < 8; i++) add({ name: `IMG_${1500 + i}.JPG`, date: day('2025-12-05T10:00', i * 6), ...jitter(PLACES.sevilla), thumb: draw(i % 3 ? 'city' : 'sunset', r) });
 
   for (let i = 0; i < 12; i++) add({ name: `IMG_${4000 + i}.JPG`, date: day('2026-01-15T17:00', i * 30), ...jitter(i % 2 ? PLACES.home : PLACES.home2), thumb: draw('home', r) });
+  for (let i = 0; i < 6; i++) add({ name: `IMG_${4200 + i}.JPG`, date: day('2026-04-20T16:00', i * 0.5), ...jitter(PLACES.home), thumb: draw('sunset', r) }); // cumpleaños
   for (let i = 0; i < 2; i++) add({ name: `VID_${4100 + i}.MP4`, kind: 'video', date: day('2026-04-20T17:00', i * 30), ...jitter(PLACES.home), thumb: draw('home', r) });
 
   for (let i = 0; i < 4; i++) add({ name: `IMG_${5000 + i}.JPG`, date: day('2026-08-15T12:00', i * 2), thumb: draw('beach', r) }); // sin GPS, sin pistas
