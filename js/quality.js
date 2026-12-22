@@ -33,14 +33,26 @@ function isPhoneScreenRatio(w, h) {
   return r > 2.0 && r < 2.25;
 }
 
-async function decode(file, maxSide) {
+/**
+ * Abre la foto: { bmp, w, h, embedded } o null. En HEIC basta la miniatura incrustada (embedded),
+ * salvo que se pida la foto entera (full).
+ */
+async function decode(file, full = false) {
   try {
     const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
-    return { bmp, w: bmp.width, h: bmp.height, scale };
-  } catch {
-    return null;
-  }
+    return { bmp, w: bmp.width, h: bmp.height, embedded: false };
+  } catch { /* el navegador no la abre */ }
+  try {
+    if (await isHeic(file)) return await decodeHeic(file, Infinity, full ? Infinity : 256);
+  } catch (e) { console.debug('HEIC que no se puede abrir:', file.name, e); }
+  return null;
+}
+
+/** Estadísticas sobre una versión de 256 px. */
+function statsOf({ bmp }) {
+  const s = Math.min(1, 256 / Math.max(bmp.width, bmp.height));
+  const { c, ctx } = toCanvas(bmp, bmp.width * s, bmp.height * s);
+  return imageStats(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
 }
 
 function toCanvas(bmp, w, h) {
@@ -97,43 +109,10 @@ export function imageStats(data, w, h) {
   };
 }
 
-/**
- * Analiza una foto. Devuelve { thumb: ImageBitmap|null, toDelete: bool, reasons: string[], stats }
- * meta: metadatos de readPhotoMeta.
- */
-export async function analyzePhoto(file, meta) {
+/** Motivos para mandar la foto a «FOTOS PARA BORRAR» (regla 4, modo estricto). */
+function judge(file, meta, stats, w, h) {
   const reasons = [];
-  const ext = extOf(file.name);
   const hasCamera = !!(meta.make || meta.model);
-  let thumb = null;
-  let stats = null;
-  let w = meta.width, h = meta.height;
-
-  const dec = await decode(file, 160);
-  if (dec) {
-    w = dec.w; h = dec.h;
-    // Miniatura para la animación
-    const tw = Math.round(dec.w * Math.min(1, 160 / Math.max(dec.w, dec.h)));
-    const th = Math.round(dec.h * Math.min(1, 160 / Math.max(dec.w, dec.h)));
-    const { c } = toCanvas(dec.bmp, tw, th);
-    thumb = c.transferToImageBitmap ? c.transferToImageBitmap() : await createImageBitmap(c);
-    // Análisis sobre una versión de 256 px
-    const s = Math.min(1, 256 / Math.max(dec.w, dec.h));
-    const a = toCanvas(dec.bmp, dec.w * s, dec.h * s);
-    const img = a.ctx.getImageData(0, 0, a.c.width, a.c.height);
-    stats = imageStats(img.data, a.c.width, a.c.height);
-    dec.bmp.close?.();
-  } else {
-    // Formatos que el navegador no abre: HEIC con su descodificador; el resto, la miniatura incrustada.
-    // En HEIC no se valora la nitidez ni la luz: solo se obtiene la miniatura.
-    try {
-      if (await isHeic(file)) thumb = (await decodeHeic(file, 160)).bmp;
-    } catch (e) { console.debug('HEIC sin miniatura:', file.name, e); }
-    if (!thumb) try {
-      const buf = await exifr.thumbnail(file);
-      if (buf) thumb = await createImageBitmap(new Blob([buf], { type: 'image/jpeg' }));
-    } catch { /* sin miniatura */ }
-  }
 
   // --- Capturas de pantalla ---
   if (SCREENSHOT_NAME.test(file.name)) reasons.push('nombre de captura');
@@ -141,7 +120,7 @@ export async function analyzePhoto(file, meta) {
   if (meta.userComment && /screenshot/i.test(meta.userComment)) reasons.push('marcada como captura');
   if (!hasCamera) {
     if (isScreenSize(w, h)) reasons.push('tamaño de pantalla');
-    else if (ext === 'png') reasons.push('PNG sin datos de cámara');
+    else if (extOf(file.name) === 'png') reasons.push('PNG sin datos de cámara');
     else if (w && h && isPhoneScreenRatio(w, h)) reasons.push('proporción de pantalla de móvil');
     else if (stats && stats.flatRatio > 0.55) reasons.push('zonas de color plano, sin cámara');
   }
@@ -154,6 +133,40 @@ export async function analyzePhoto(file, meta) {
     // Umbral estricto (regla 4: ante la duda, a «FOTOS PARA BORRAR»). Las capturas planas ya se detectan arriba.
     if (stats.sharpness < 80 && !reasons.length) reasons.push('movida o desenfocada');
   }
+  return reasons;
+}
 
+/**
+ * Analiza una foto. Devuelve { thumb: ImageBitmap|null, toDelete: bool, reasons: string[], stats }
+ * meta: metadatos de readPhotoMeta.
+ */
+export async function analyzePhoto(file, meta) {
+  let thumb = null;
+  let stats = null;
+  let w = meta.width, h = meta.height;
+
+  let dec = await decode(file);
+  if (dec) {
+    w = dec.w; h = dec.h;
+    stats = statsOf(dec);
+    // La miniatura de un HEIC da menos nitidez que la foto: solo vale para darla por buena.
+    // Si parece mala, se abre entera y se juzga igual que un JPG.
+    if (dec.embedded && judge(file, meta, stats, w, h).length) {
+      const full = await decode(file, true);
+      if (full) { dec.bmp.close(); dec = full; stats = statsOf(dec); }
+    }
+    // Miniatura para la animación
+    const s = Math.min(1, 160 / Math.max(dec.bmp.width, dec.bmp.height));
+    thumb = toCanvas(dec.bmp, dec.bmp.width * s, dec.bmp.height * s).c.transferToImageBitmap();
+    dec.bmp.close();
+  } else {
+    // Formatos que no se pueden abrir: probar con la miniatura JPG incrustada
+    try {
+      const buf = await exifr.thumbnail(file);
+      if (buf) thumb = await createImageBitmap(new Blob([buf], { type: 'image/jpeg' }));
+    } catch { /* sin miniatura */ }
+  }
+
+  const reasons = judge(file, meta, stats, w, h);
   return { thumb, toDelete: reasons.length > 0, reasons, stats, width: w, height: h };
 }

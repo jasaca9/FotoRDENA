@@ -9,7 +9,7 @@
 1. **Carpeta por año**: `FOTOS AAAA`, según la **fecha en que se hizo** la foto/vídeo (EXIF; si no hay, fecha del archivo).
 2. **Origen**: el usuario elige la carpeta con las fotos en bruto. Se busca también en todas sus subcarpetas.
 3. **Destino**: el usuario elige dónde se crean las carpetas `FOTOS AAAA`.
-4. **FOTOS PARA BORRAR** (`FOTOS AAAA/FOTOS PARA BORRAR/`): capturas de pantalla (móvil u ordenador) y fotos de muy mala calidad (movidas, muy oscuras/quemadas, resolución muy baja). **Modo estricto**: ante la duda, van aquí.
+4. **FOTOS PARA BORRAR** (`FOTOS AAAA/FOTOS PARA BORRAR/`): capturas de pantalla (móvil u ordenador) y fotos de muy mala calidad (movidas, muy oscuras/quemadas, resolución muy baja). Se aplica igual a las fotos HEIC. **Modo estricto**: ante la duda, van aquí.
 5. **Viajes / salidas** (`FOTOS AAAA/Lugar_Mes_AA/`, p. ej. `Londres_Marzo_26`): fotos y vídeos cercanos en lugar y tiempo.
    - Se separan grupos por huecos de tiempo y saltos grandes de ubicación.
    - El nombre se adapta al recorrido: ciudad si todo es en una ciudad; región/zona si se recorre una zona; país si se recorre un país.

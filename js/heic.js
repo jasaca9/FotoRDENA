@@ -13,10 +13,13 @@ export async function isHeic(file) {
   return text.slice(4, 8) === 'ftyp' && BRANDS.has(text.slice(8, 12));
 }
 
-/** Devuelve { bmp, w, h }: imagen reducida a maxSide y tamaño real de la foto. Falla si no se puede abrir. */
-export function decodeHeic(file, maxSide) {
+/**
+ * Devuelve { bmp, w, h, embedded }: imagen reducida a maxSide, tamaño real de la foto y si se usó la
+ * miniatura incrustada (solo se acepta si mide al menos minSide). Falla si no se puede abrir.
+ */
+export function decodeHeic(file, maxSide, minSide = maxSide * 0.6) {
   return new Promise((resolve, reject) => {
-    queue.push({ id: nextId++, file, maxSide, resolve, reject });
+    queue.push({ id: nextId++, file, maxSide, minSide, resolve, reject });
     pump();
   });
 }
@@ -29,8 +32,8 @@ function pump() {
       slot = start();
     }
     slot.job = queue.shift();
-    const { id, file, maxSide } = slot.job;
-    slot.worker.postMessage({ id, file, maxSide });
+    const { id, file, maxSide, minSide } = slot.job;
+    slot.worker.postMessage({ id, file, maxSide, minSide });
   }
 }
 

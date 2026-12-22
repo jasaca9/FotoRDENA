@@ -1,5 +1,6 @@
 // Descodifica fotos HEIC en segundo plano (worker clásico: libheif.js no es un módulo ES).
-// Recibe { id, file, maxSide } y devuelve { id, bmp, w, h } o { id, error }.
+// Recibe { id, file, maxSide, minSide } y devuelve { id, bmp, w, h, embedded } o { id, error }.
+// minSide: tamaño mínimo para aceptar la miniatura incrustada (Infinity = abrir siempre la foto entera).
 /* global libheif, importScripts */
 importScripts('./vendor/libheif/libheif.js');
 
@@ -27,7 +28,7 @@ function call(M, name, ...args) {
   if (code) throw new Error(`${name}: ${code}`);
 }
 
-function decode(M, buf, maxSide) {
+function decode(M, buf, minSide) {
   const cleanup = [];
   const alloc = (n) => { const p = M._malloc(n); if (!p) throw new Error('sin memoria'); cleanup.push(() => M._free(p)); return p; };
   try {
@@ -44,11 +45,11 @@ function decode(M, buf, maxSide) {
     const w = M._heif_image_handle_get_width(main), h = M._heif_image_handle_get_height(main);
 
     // Los móviles guardan dentro una versión pequeña: abrirla es muchísimo más rápido que la foto entera.
-    const thumb = embedded(M, main, w, h, Math.min(maxSide * 0.6, Math.max(w, h)), alloc, read, out, cleanup);
+    const thumb = embedded(M, main, w, h, minSide, alloc, read, out, cleanup);
     if (thumb) {
-      try { return { ...pixels(M, thumb, out, read, cleanup), w, h }; } catch { /* se abre la foto entera */ }
+      try { return { ...pixels(M, thumb, out, read, cleanup), w, h, embedded: true }; } catch { /* se abre la foto entera */ }
     }
-    return { ...pixels(M, main, out, read, cleanup), w, h };
+    return { ...pixels(M, main, out, read, cleanup), w, h, embedded: false };
   } finally {
     while (cleanup.length) cleanup.pop()();
   }
@@ -85,15 +86,15 @@ function pixels(M, handle, out, read, cleanup) {
   return { image };
 }
 
-self.onmessage = async ({ data: { id, file, maxSide } }) => {
+self.onmessage = async ({ data: { id, file, maxSide, minSide } }) => {
   try {
     const M = await load();
-    const { image, w, h } = decode(M, await file.arrayBuffer(), maxSide);
+    const { image, w, h, embedded } = decode(M, await file.arrayBuffer(), minSide);
     const s = Math.min(1, maxSide / Math.max(image.width, image.height));
     const bmp = await createImageBitmap(image, {
       resizeWidth: Math.max(1, Math.round(image.width * s)), resizeHeight: Math.max(1, Math.round(image.height * s)), resizeQuality: 'medium',
     });
-    self.postMessage({ id, bmp, w, h }, [bmp]);
+    self.postMessage({ id, bmp, w, h, embedded }, [bmp]);
   } catch (e) {
     self.postMessage({ id, error: String(e?.message || e) });
   }
