@@ -87,6 +87,7 @@ export function makeDemoItems() {
   for (let i = 0; i < 8; i++) add({ name: `IMG_${1500 + i}.JPG`, date: day('2025-12-05T10:00', i * 6), ...jitter(PLACES.sevilla), thumb: draw(i % 3 ? 'city' : 'sunset', r) });
 
   for (let i = 0; i < 12; i++) add({ name: `IMG_${4000 + i}.JPG`, date: day('2026-01-15T17:00', i * 30), ...jitter(i % 2 ? PLACES.home : PLACES.home2), thumb: draw('home', r) });
+  for (let i = 0; i < 5; i++) add({ name: `IMG_${2300 + i}.JPG`, date: day('2026-10-09T10:00', i * 6), ...jitter(PLACES.london), thumb: draw('city', r) }); // segunda visita a Londres
   for (let i = 0; i < 6; i++) add({ name: `IMG_${4200 + i}.JPG`, date: day('2026-04-20T16:00', i * 0.5), ...jitter(PLACES.home), thumb: draw('sunset', r) }); // cumpleaños
   for (let i = 0; i < 2; i++) add({ name: `VID_${4100 + i}.MP4`, kind: 'video', date: day('2026-04-20T17:00', i * 30), ...jitter(PLACES.home), thumb: draw('home', r) });
 

@@ -56,7 +56,8 @@
         <div class="center-actions">
           <button id="btnSort" class="btn primary big" hidden>Ordenar <kbd>espacio</kbd></button>
           <button id="btnReplay" class="btn ghost" hidden>Repetir <kbd>R</kbd></button>
-          <button id="btnPreview" class="btn" hidden>Ver carpetas</button>
+          <button id="btnOrganize" class="btn" hidden>🗂️ Organizar carpetas</button>
+          <button id="btnPreview" class="btn" hidden>Revisar y copiar</button>
         </div>
       </section>
 
@@ -80,6 +81,7 @@
     </div>
     <div class="dlg-actions">
       <button class="btn ghost" id="btnClosePreview">Cerrar</button>
+      <button class="btn" id="btnPreviewOrganize">🗂️ Organizar carpetas</button>
       <button class="btn primary" id="btnCopy">Copiar</button>
     </div>
   </dialog>
@@ -92,20 +94,25 @@
     <div class="dlg-actions"><button class="btn" id="btnCloseCard">Cerrar</button></div>
   </dialog>
 
-  <!-- Cambiar nombre de carpeta -->
-  <dialog id="dlgRename" class="dlg narrow">
-    <form id="formRename">
-      <h2>Cambiar el nombre de la carpeta</h2>
-      <label class="field">Nombre
-        <span class="rename-row"><span id="renameYear" class="muted"></span><input id="renameInput" maxlength="60" autocomplete="off"></span>
-      </label>
-      <p id="renameError" class="error small" role="alert"></p>
-      <div class="dlg-actions">
-        <button type="button" class="btn ghost" id="btnRenameCancel">Cancelar</button>
-        <button type="submit" class="btn primary">Guardar</button>
+  <!-- Pantalla completa para organizar las carpetas -->
+  <section id="organizer" class="org" aria-label="Organizar carpetas" hidden>
+    <header class="org-top">
+      <div>
+        <h1>Organizar carpetas <span id="orgCount" class="pill"></span></h1>
+        <p class="muted small">Arrastra una carpeta sobre otra para juntarlas, o marca varias. Pulsa un nombre para cambiarlo. Pulsa las fotos para ver los archivos.</p>
       </div>
-    </form>
-  </dialog>
+      <div class="actions">
+        <button id="orgUndo" class="btn">↩ Deshacer</button>
+        <button id="orgMerge" class="btn">Juntar marcadas</button>
+        <button id="orgClose" class="btn ghost">Volver</button>
+        <button id="orgNext" class="btn primary">Revisar y copiar →</button>
+      </div>
+    </header>
+    <div id="orgBody" class="org-body">
+      <div id="orgSuggest"></div>
+      <div id="orgFolders"></div>
+    </div>
+  </section>
 
   <!-- Ajustes -->
   <dialog id="dlgSettings" class="dlg">

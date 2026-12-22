@@ -21,6 +21,8 @@
 10. **Nombres de archivo**: se mantiene el original. Si dos archivos distintos coinciden en nombre en la misma carpeta, se añade sufijo: `IMG_1234 (2).jpg`.
 11. **Fechas clave** (`FOTOS AAAA/Cumple Nombre AAAA/`): cumpleaños, aniversarios u otras fechas que el usuario añade en **Ajustes** (tipo, nombre, día y mes). Las fotos y vídeos de ese día, con un margen opcional de días antes y después, van a su carpeta, con `FOTOS/` y `VIDEOS/` dentro. Tienen prioridad sobre la zona de casa y los viajes, pero no sobre «FOTOS PARA BORRAR». Se guardan solo en el navegador del usuario.
 
+12. **Organizar carpetas**: antes de copiar, el usuario revisa las carpetas propuestas en una pantalla completa. Puede juntarlas (arrastrando, marcando varias o aceptando la sugerencia cuando un lugar se repite en el mismo año), cambiarles el nombre y deshacer. Al juntar, se conservan el nombre y el año de la carpeta que recibe.
+
 ## Estructura de ejemplo
 ```
 DESTINO/

@@ -3,7 +3,8 @@ import { loadSettings, saveSettings, DEFAULT_SETTINGS, FOLDERS } from './config.
 import { readMeta } from './metadata.js';
 import { analyzePhoto } from './quality.js';
 import { supportsFolders, pickFolder, scanFolder, fingerprint, copyFile } from './files.js';
-import { groupItems, buildPaths, chooseTripName, safeFolderName } from './grouping.js';
+import { groupItems, buildPaths, chooseTripName } from './grouping.js';
+import { createOrganizer, thumbCanvas, ICON } from './organizer.js';
 import { placesForTrip, searchPlace } from './geocode.js';
 import { PileAnimation, videoThumb } from './animation.js';
 import { makeDemoItems, demoPlaceFor, DEMO_HOME_ZONES, DEMO_KEY_DATES } from './demo.js';
@@ -56,6 +57,7 @@ function updateButtons() {
   $('btnSort').hidden = state.phase !== 'ready';
   $('btnReplay').hidden = state.phase !== 'sorted';
   $('btnPreview').hidden = state.phase !== 'sorted';
+  $('btnOrganize').hidden = state.phase !== 'ready' && state.phase !== 'sorted';
   $('pileHint').hidden = state.phase !== 'idle';
 }
 
@@ -73,10 +75,6 @@ function cardKeyOf(item) {
   if (item.dupOf) return 'dups';
   return item.segments.slice(0, 2).join('/');
 }
-
-const canEdit = () => state.phase === 'ready' || state.phase === 'sorted';
-const isGroup = (c) => c.type !== 'dup';                       // se puede renombrar
-const isMergeable = (c) => ['trip', 'keydate', 'home', 'noplace'].includes(c.type); // se puede juntar
 
 /** (Re)crea las tarjetas a partir de la carpeta de cada archivo. */
 function buildCards() {
@@ -111,9 +109,6 @@ function buildCards() {
   if (!others.length) $('otherCards').innerHTML = '<p class="empty">Nada por aquí</p>';
 }
 
-const ICON = { keydate: '🎂', trip: '📍', home: '🏠', noplace: '❓', delete: '🗑️', dup: '♊' };
-let dragging = null;
-
 function makeCardEl(c) {
   const el = document.createElement('div');
   el.className = `card ${c.type}`;
@@ -122,47 +117,9 @@ function makeCardEl(c) {
   el.innerHTML = '<span class="name"></span><span class="count">0</span><span class="year"></span><span class="split"></span>';
   el.querySelector('.name').textContent = `${ICON[c.type]} ${c.group}`;
   el.querySelector('.year').textContent = c.type === 'dup' ? 'No se copian' : c.yearDir;
-  if (isGroup(c)) {
-    const edit = document.createElement('button');
-    edit.className = 'edit';
-    edit.title = 'Cambiar el nombre de la carpeta';
-    edit.setAttribute('aria-label', `Cambiar el nombre de ${c.group}`);
-    edit.textContent = '✏️';
-    edit.addEventListener('click', (e) => { e.stopPropagation(); openRename(c); });
-    el.querySelector('.name').after(edit);
-  }
   el.addEventListener('click', () => openCard(c));
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter') openCard(c); });
 
-  // Arrastrar una tarjeta sobre otra para juntar las carpetas
-  if (isMergeable(c)) {
-    el.draggable = true;
-    el.title = 'Arrastra esta tarjeta sobre otra para juntar las dos carpetas';
-    el.addEventListener('dragstart', (e) => {
-      if (!canEdit()) { e.preventDefault(); return; }
-      dragging = c;
-      el.classList.add('dragging');
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', c.key);
-    });
-    el.addEventListener('dragend', () => {
-      dragging = null;
-      el.classList.remove('dragging');
-      document.querySelectorAll('.card.drop').forEach((x) => x.classList.remove('drop'));
-    });
-    el.addEventListener('dragover', (e) => {
-      if (!dragging || dragging === c) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      el.classList.add('drop');
-    });
-    el.addEventListener('dragleave', () => el.classList.remove('drop'));
-    el.addEventListener('drop', (e) => {
-      e.preventDefault();
-      el.classList.remove('drop');
-      if (dragging && dragging !== c) mergeCards(dragging, c);
-    });
-  }
   c.el = el;
   renderCard(c);
   return el;
@@ -176,85 +133,20 @@ function renderCard(c) {
   c.el.querySelector('.split').textContent = split;
 }
 
-// ---------------- juntar y renombrar carpetas ----------------
-let undoStack = null;
+// ---------------- organizar carpetas (pantalla completa) ----------------
+const organizer = createOrganizer({
+  getItems: () => state.items,
+  onChange: () => { buildCards(); if (state.phase === 'sorted') syncCounters(); },
+  onView: (folder) => openCard(folder),
+  onNext: () => { if (state.phase === 'sorted') openPreview(); else sort(); },
+  notify: (msg) => { if (msg) toast(msg, 6000); else $('toast').hidden = true; },
+});
 
-function snapshot() {
-  return state.items.map((it) => [it, it.segments, it.type]);
-}
-
-function restore(snap) {
-  for (const [it, segments, type] of snap) { it.segments = segments; it.type = type; }
-  buildCards();
-  if (state.phase === 'sorted') syncCounters();
-}
-
-/** Cambia la carpeta (año + grupo) de todos los archivos de una tarjeta. */
-function moveCardItems(c, yearDir, group, type) {
-  for (const it of c.items) {
-    it.segments = [yearDir, group, ...it.segments.slice(2)];
-    it.type = type;
-  }
-}
-
-function mergeCards(src, target) {
-  const snap = snapshot();
-  const n = src.items.length;
-  moveCardItems(src, target.yearDir, target.group, target.type);
-  buildCards();
-  undoStack = snap;
-  toastUndo(`«${src.group}» se ha juntado con «${target.group}» (${n} archivos).`);
-  const t = [...state.cards.values()].find((x) => x.yearDir === target.yearDir && x.group === target.group);
-  if (t?.el) { bump(t); t.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-}
-
-let renaming = null;
-function openRename(c) {
-  if (!canEdit()) return toast('Espera a que termine el análisis para cambiar nombres.');
-  renaming = c;
-  $('renameYear').textContent = `${c.yearDir} /`;
-  $('renameInput').value = c.group;
-  $('renameError').textContent = '';
-  $('dlgRename').showModal();
-  $('renameInput').select();
-}
-
-function applyRename() {
-  const c = renaming;
-  const name = safeFolderName($('renameInput').value);
-  if (!$('renameInput').value.trim()) { $('renameError').textContent = 'El nombre no puede estar vacío.'; return; }
-  if (name === c.group) { $('dlgRename').close(); return; }
-  const existing = [...state.cards.values()].find((x) => x !== c && x.type !== 'dup' && x.yearDir === c.yearDir && x.group.toLowerCase() === name.toLowerCase());
-  if (existing) {
-    if (!isMergeable(c) || !isMergeable(existing)) {
-      $('renameError').textContent = `Ya hay una carpeta «${existing.group}» en ${c.yearDir}. Elige otro nombre.`;
-      return;
-    }
-    if (!confirm(`Ya existe «${existing.group}» en ${c.yearDir}. ¿Quieres juntar las dos carpetas?`)) return;
-    $('dlgRename').close();
-    mergeCards(c, existing);
-    return;
-  }
-  const snap = snapshot();
-  const old = c.group;
-  moveCardItems(c, c.yearDir, name, c.type);
-  $('dlgRename').close();
-  buildCards();
-  undoStack = snap;
-  toastUndo(`«${old}» ahora se llama «${name}».`);
-}
-
-function toastUndo(msg) {
-  const t = $('toast');
-  t.innerHTML = '';
-  const span = document.createElement('span'); span.textContent = msg;
-  const btn = document.createElement('button');
-  btn.className = 'btn small'; btn.textContent = 'Deshacer';
-  btn.onclick = () => { if (undoStack) { restore(undoStack); undoStack = null; } t.hidden = true; };
-  t.append(span, btn);
-  t.hidden = false;
-  clearTimeout(toast._t);
-  toast._t = setTimeout(() => { t.hidden = true; }, 8000);
+function openOrganizer() {
+  if (state.phase !== 'ready' && state.phase !== 'sorted') return;
+  $('dlgPreview').close();
+  organizer.open();
+  if (state.copied) toast('Ya has copiado estas fotos. Si cambias carpetas y copias otra vez, las carpetas anteriores seguirán en el destino.', 9000);
 }
 
 /** Recalcula los contadores generales a partir de las tarjetas (tras juntar o deshacer). */
@@ -302,7 +194,7 @@ function openCard(c) {
     const r = document.createElement('span'); r.className = 'r';
     r.textContent = it.dupOf ? `= ${it.dupOf}` : (it.reasons?.length ? it.reasons.join(', ') : it.date.toLocaleDateString('es-ES'));
     if (!it.dupOf && !it.reasons?.length) r.style.color = 'var(--muted)';
-    row.append(p, r);
+    row.append(thumbCanvas(it.thumb, 44, 33), p, r);
     list.append(row);
   }
   $('dlgCard').showModal();
@@ -347,7 +239,8 @@ async function checkFolders() {
 
 // ---------------- análisis ----------------
 async function analyze() {
-  state.phase = 'analyzing'; state.demo = false;
+  state.phase = 'analyzing'; state.demo = false; state.copied = false;
+  organizer.reset();
   updateButtons();
   if (!state.settings.homeZones.length) {
     toast('Aún no has añadido tu zona de casa en Ajustes ⚙️: las fotos de casa saldrán como un viaje más.', 7000);
@@ -488,9 +381,9 @@ async function sort() {
     if (i % 25 === 0) await new Promise((r) => requestAnimationFrame(r));
   }
   state.phase = 'sorted';
-  $('subtitle').textContent = 'Listo. Arrastra una tarjeta sobre otra para juntar lugares, o pulsa ✏️ para cambiar un nombre. Después, «Ver carpetas».';
+  $('subtitle').textContent = 'Listo. Organiza las carpetas a tu gusto y después cópialas.';
   updateButtons();
-  openPreview();
+  openOrganizer();
 }
 
 function replay() {
@@ -552,6 +445,7 @@ async function copyAll() {
   updateButtons();
   $('btnCopy').disabled = true;
   $('btnClosePreview').disabled = true;
+  $('btnPreviewOrganize').disabled = true;
   const todo = state.items.filter((i) => !i.dupOf && !i.error);
   const res = { copied: 0, skipped: 0, failed: [] };
   const cache = new Map();
@@ -573,7 +467,9 @@ async function copyAll() {
     (res.failed.length ? `, ${res.failed.length} con error` : '') + '.');
   if (res.failed.length) console.warn('Errores al copiar:', res.failed);
   $('btnClosePreview').disabled = false;
+  state.copied = true;
   $('btnCopy').textContent = 'Copiado ✓';
+  $('btnPreviewOrganize').disabled = false;
   state.phase = 'sorted';
   $('subtitle').textContent = `Copia terminada en «${state.dest.name}». Revisa «${FOLDERS.toDelete}» y decide qué borrar.`;
   updateButtons();
@@ -582,7 +478,8 @@ async function copyAll() {
 
 // ---------------- demo ----------------
 async function demo() {
-  state.phase = 'analyzing'; state.demo = true;
+  state.phase = 'analyzing'; state.demo = true; state.copied = false;
+  organizer.reset();
   updateButtons();
   anim.clear();
   setTitle('Demo');
@@ -636,7 +533,7 @@ function renderKeyDates() {
   }
   state.draftKeyDates.forEach((k, i) => {
     const row = document.createElement('div');
-    row.className = 'keydate';
+    row.className = 'keydate-row';
     row.innerHTML = `<input list="keyDateTypes" aria-label="Tipo" placeholder="Cumple"><input aria-label="Nombre" placeholder="Nombre"><input type="number" min="1" max="31" aria-label="Día" placeholder="Día"><select aria-label="Mes"></select><button class="btn ghost small" aria-label="Quitar">✕</button>`;
     const [ty, nm, dy] = row.querySelectorAll('input');
     const mo = row.querySelector('select');
@@ -696,8 +593,8 @@ $('btnPreview').onclick = openPreview;
 $('btnCopy').onclick = copyAll;
 $('btnClosePreview').onclick = () => $('dlgPreview').close();
 $('btnCloseCard').onclick = () => $('dlgCard').close();
-$('btnRenameCancel').onclick = () => $('dlgRename').close();
-$('formRename').addEventListener('submit', (e) => { e.preventDefault(); applyRename(); });
+$('btnOrganize').onclick = openOrganizer;
+$('btnPreviewOrganize').onclick = openOrganizer;
 $('btnSettings').onclick = openSettings;
 $('btnSaveSettings').onclick = saveSettingsFromForm;
 $('btnAddKeyDate').onclick = () => { state.draftKeyDates.push({ type: 'Cumple', name: '', day: '', month: 1 }); renderKeyDates(); };
@@ -706,7 +603,7 @@ $('btnResetSettings').onclick = () => { $('setKeyMargin').value = DEFAULT_SETTIN
 $('btnAddZone').onclick = () => { state.draftZones.push({ name: '', lat: '', lon: '', radiusKm: 20 }); renderZones(); };
 
 document.addEventListener('keydown', (e) => {
-  if (document.querySelector('dialog[open]') || e.target.matches('input')) return;
+  if (organizer.isOpen || document.querySelector('dialog[open]') || e.target.matches('input')) return;
   if (e.code === 'Space') { e.preventDefault(); sort(); }
   if (e.key === 'r' || e.key === 'R') replay();
 });
