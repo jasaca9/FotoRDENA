@@ -2,6 +2,7 @@
 // También genera la miniatura que se usa en la animación.
 import exifr from './vendor/exifr.mjs';
 import { extOf } from './metadata.js';
+import { isHeic, decodeHeic } from './heic.js';
 
 const SCREENSHOT_NAME = /(screenshot|screen[ _-]?shot|captura|pantallazo|screen[ _-]?capture|scrnshot|snip|recorte|whatsapp image .*\.png)/i;
 const SCREENSHOT_SOFTWARE = /(screenshot|screen|captura)/i;
@@ -123,8 +124,12 @@ export async function analyzePhoto(file, meta) {
     stats = imageStats(img.data, a.c.width, a.c.height);
     dec.bmp.close?.();
   } else {
-    // HEIC u otros formatos que el navegador no decodifica: usar la miniatura incrustada
+    // Formatos que el navegador no abre: HEIC con su descodificador; el resto, la miniatura incrustada.
+    // En HEIC no se valora la nitidez ni la luz: solo se obtiene la miniatura.
     try {
+      if (await isHeic(file)) thumb = (await decodeHeic(file, 160)).bmp;
+    } catch (e) { console.debug('HEIC sin miniatura:', file.name, e); }
+    if (!thumb) try {
       const buf = await exifr.thumbnail(file);
       if (buf) thumb = await createImageBitmap(new Blob([buf], { type: 'image/jpeg' }));
     } catch { /* sin miniatura */ }

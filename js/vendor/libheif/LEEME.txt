@@ -1,0 +1,4 @@
+libheif-js 1.23.7 (libheif + libde265 compilados a WebAssembly), sin modificar.
+Origen: https://github.com/catdad-experiments/libheif-js  ·  Licencia: LGPL-3.0 (LICENSE.txt)
+Se usa para ver fotos HEIC, que Chrome y Edge no abren por sí solos.
+Solo se descarga si hay alguna foto HEIC.

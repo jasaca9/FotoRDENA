@@ -1,5 +1,6 @@
 // Pantalla completa "Organizar carpetas": juntar (arrastrando, marcando o con sugerencias),
 // renombrar y deshacer. No toca ningún archivo: solo cambia la carpeta propuesta.
+import { isHeic, decodeHeic } from './heic.js';
 import {
   listFolders, suggestMerges, mergeFolders, renameFolder, isMergeableType, snapshotFolders, restoreFolders,
 } from './folders.js';
@@ -251,10 +252,13 @@ export function createOrganizer(opts) {
   async function sharpen(it, canvas) {
     if (it.kind !== 'photo' || !it.handle) return;
     try {
-      const bmp = await createImageBitmap(await it.handle.getFile(), { resizeWidth: 480, resizeQuality: 'medium' });
+      const file = await it.handle.getFile();
+      const bmp = (await isHeic(file))
+        ? (await decodeHeic(file, 480)).bmp
+        : await createImageBitmap(file, { resizeWidth: 480, resizeQuality: 'medium' });
       if (canvas.isConnected) canvas.replaceWith(thumbCanvas(bmp, 160, 120));
       bmp.close();
-    } catch { /* HEIC u otro formato que el navegador no abre: se queda la miniatura */ }
+    } catch { /* formato que no se puede abrir: se queda la miniatura */ }
   }
 
   function render() {
