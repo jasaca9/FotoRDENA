@@ -14,6 +14,8 @@ function dateRange(a, b) {
   return a.toDateString() === b.toDateString() ? f(a, full) : `${f(a, { day: 'numeric', month: 'short' })} – ${f(b, full)}`;
 }
 
+const countText = (f) => `${plural(f.photos, 'foto', 'fotos')} · ${plural(f.videos, 'vídeo', 'vídeos')}`;
+
 /** Miniatura recortada para llenar un recuadro. */
 export function thumbCanvas(thumb, w, h) {
   const c = document.createElement('canvas');
@@ -69,7 +71,6 @@ export function createOrganizer(opts) {
       folders = listFolders(opts.getItems());
       if (selected.delete(oldKey)) selected.add(newKey);
       tile.dataset.key = newKey;
-      tile.dataset.name = r.name;
       input.value = r.name;
       renderBar();
       return;
@@ -90,40 +91,52 @@ export function createOrganizer(opts) {
     const mergeable = isMergeableType(f.type);
     tile.className = `tile ${f.type}`;
     tile.dataset.key = f.key;
-    tile.dataset.name = f.group;
 
-    const thumbs = document.createElement('button');
-    thumbs.className = 'thumbs';
-    thumbs.title = 'Ver los archivos de esta carpeta';
-    thumbs.setAttribute('aria-label', `Ver los archivos de ${f.group}`);
-    const withThumb = f.items.filter((i) => i.thumb);
-    const step = Math.max(1, withThumb.length / 4);
-    for (let i = 0; i < 4; i++) thumbs.append(thumbCanvas(withThumb[Math.floor(i * step)]?.thumb, 120, 90));
-    thumbs.onclick = () => opts.onView(byKey(tile.dataset.key));
+    tile.tabIndex = 0;
+    tile.title = `${f.group}\n${countText(f)}\n${dateRange(f.start, f.end)}\nPulsa para ver algunas fotos`;
 
-    const row = document.createElement('div');
-    row.className = 'tile-name';
     const icon = document.createElement('span');
+    icon.className = 'tile-icon';
     icon.textContent = ICON[f.type];
     const input = document.createElement('input');
+    input.className = 'tile-name';
     input.value = f.group;
     input.maxLength = 60;
-    input.title = 'Pulsa para cambiar el nombre';
+    input.readOnly = true; // se edita con el lápiz; pulsar la carpeta abre la vista previa
+    input.tabIndex = -1;
     input.setAttribute('aria-label', 'Nombre de la carpeta');
     input.onkeydown = (e) => {
+      e.stopPropagation();
       if (e.key === 'Enter') input.blur();
       if (e.key === 'Escape') { input.value = byKey(tile.dataset.key).group; input.blur(); }
     };
     input.onchange = () => rename(tile, input);
-    row.append(icon, input);
+    input.onblur = () => { input.readOnly = true; tile.classList.remove('editing'); tile.draggable = mergeable; };
 
-    const meta = document.createElement('p');
+    const count = document.createElement('span');
+    count.className = 'tile-count';
+    count.textContent = f.items.length;
+    const meta = document.createElement('span');
     meta.className = 'tile-meta';
-    meta.textContent = `${plural(f.photos, 'foto', 'fotos')} · ${plural(f.videos, 'vídeo', 'vídeos')}`;
-    const dates = document.createElement('p');
-    dates.className = 'tile-meta';
-    dates.textContent = dateRange(f.start, f.end);
-    tile.append(thumbs, row, meta, dates);
+    meta.textContent = dateRange(f.start, f.end);
+    const edit = document.createElement('button');
+    edit.className = 'tile-edit';
+    edit.textContent = '✏️';
+    edit.title = 'Cambiar el nombre';
+    edit.setAttribute('aria-label', `Cambiar el nombre de ${f.group}`);
+    edit.onclick = () => {
+      tile.draggable = false; // para poder seleccionar el texto con el ratón
+      tile.classList.add('editing');
+      input.readOnly = false;
+      input.focus();
+      input.select();
+    };
+    tile.append(icon, input, count, meta, edit);
+    tile.onclick = (e) => {
+      if (e.target.closest('button, label') || tile.classList.contains('editing')) return;
+      preview(byKey(tile.dataset.key));
+    };
+    tile.onkeydown = (e) => { if (e.key === 'Enter' && e.target === tile) preview(byKey(tile.dataset.key)); };
 
     if (mergeable) {
       const label = document.createElement('label');
@@ -140,18 +153,13 @@ export function createOrganizer(opts) {
       label.append(check);
       tile.append(label);
       tile.classList.toggle('selected', check.checked);
-      setupDrag(tile, input);
+      setupDrag(tile);
     }
     return tile;
   }
 
-  function setupDrag(tile, input) {
+  function setupDrag(tile) {
     tile.draggable = true;
-    // Mientras se escribe el nombre no se arrastra: así se puede seleccionar el texto
-    input.onpointerdown = () => { tile.draggable = false; };
-    input.onblur = () => { tile.draggable = true; };
-    input.onpointerup = () => { if (document.activeElement !== input) tile.draggable = true; };
-
     tile.ondragstart = (e) => {
       const key = tile.dataset.key;
       dragKeys = selected.has(key) ? [...selected] : [key];
@@ -193,8 +201,9 @@ export function createOrganizer(opts) {
     for (const s of suggestMerges(folders)) {
       const row = document.createElement('div');
       row.className = 'suggest';
+      row.title = `${s.yearDir}: ${s.folders.map((f) => f.group).join(', ')}`;
       const text = document.createElement('span');
-      text.textContent = `💡 ${s.place} está en ${s.folders.length} carpetas de ${s.yearDir}: ${s.folders.map((f) => f.group).join(', ')}`;
+      text.textContent = `💡 ${s.place}: ${s.folders.length} carpetas en ${s.yearDir}`;
       const btn = document.createElement('button');
       btn.className = 'btn small';
       btn.textContent = 'Juntar';
@@ -202,6 +211,50 @@ export function createOrganizer(opts) {
       row.append(text, btn);
       box.append(row);
     }
+  }
+
+  /** Elige el tamaño más cómodo con el que caben todas las carpetas sin desplazarse. */
+  function fit() {
+    const body = $('orgBody');
+    for (const size of ['l', 'm', 's', 'xs', 'xxs']) {
+      body.dataset.size = size;
+      if (body.scrollHeight <= body.clientHeight) break;
+    }
+  }
+  window.addEventListener('resize', () => { if (!root.hidden) fit(); });
+
+  /** Vista previa: hasta 12 fotos repartidas por toda la carpeta. */
+  function preview(f) {
+    const MAX = 12;
+    $('folderTitle').textContent = `${ICON[f.type]} ${f.group}`;
+    $('folderMeta').textContent = `${f.yearDir} · ${countText(f)} · ${dateRange(f.start, f.end)}`;
+    const items = [...f.items].sort((a, b) => a.date - b.date);
+    const step = Math.max(1, items.length / MAX);
+    const box = $('folderPhotos');
+    box.innerHTML = '';
+    for (let i = 0; i < Math.min(MAX, items.length); i++) {
+      const it = items[Math.floor(i * step)];
+      const fig = document.createElement('figure');
+      fig.title = `${it.path}\n${it.date.toLocaleString('es-ES')}`;
+      const small = thumbCanvas(it.thumb, 160, 120);
+      fig.append(small);
+      if (it.kind === 'video') { const v = document.createElement('span'); v.textContent = '▶'; fig.append(v); }
+      box.append(fig);
+      sharpen(it, small);
+    }
+    $('btnFolderAll').textContent = `Ver la lista completa (${items.length})`;
+    $('btnFolderAll').onclick = () => { $('dlgFolder').close(); opts.onView(f); };
+    $('dlgFolder').showModal();
+  }
+
+  /** Cambia la miniatura por una versión más nítida leída del original (solo lectura). */
+  async function sharpen(it, canvas) {
+    if (it.kind !== 'photo' || !it.handle) return;
+    try {
+      const bmp = await createImageBitmap(await it.handle.getFile(), { resizeWidth: 480, resizeQuality: 'medium' });
+      if (canvas.isConnected) canvas.replaceWith(thumbCanvas(bmp, 160, 120));
+      bmp.close();
+    } catch { /* HEIC u otro formato que el navegador no abre: se queda la miniatura */ }
   }
 
   function render() {
@@ -223,6 +276,7 @@ export function createOrganizer(opts) {
       box.append(h, grid);
     }
     renderBar();
+    fit();
     $('orgBody').scrollTop = scroll;
   }
 
@@ -240,6 +294,7 @@ export function createOrganizer(opts) {
   };
   const close = () => { root.hidden = true; };
   $('orgClose').onclick = close;
+  $('btnFolderClose').onclick = () => $('dlgFolder').close();
   $('orgNext').onclick = () => { close(); opts.onNext(); };
 
   return {

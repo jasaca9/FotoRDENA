@@ -99,7 +99,7 @@
     <header class="org-top">
       <div>
         <h1>Organizar carpetas <span id="orgCount" class="pill"></span></h1>
-        <p class="muted small">Arrastra una carpeta sobre otra para juntarlas, o marca varias. Pulsa un nombre para cambiarlo. Pulsa las fotos para ver los archivos.</p>
+        <p class="muted small">Pulsa una carpeta para ver algunas fotos. Arrástrala sobre otra para juntarlas, o marca varias. Con ✏️ le cambias el nombre.</p>
       </div>
       <div class="actions">
         <button id="orgUndo" class="btn">↩ Deshacer</button>
@@ -113,6 +113,17 @@
       <div id="orgFolders"></div>
     </div>
   </section>
+
+  <!-- Vista previa de una carpeta -->
+  <dialog id="dlgFolder" class="dlg wide">
+    <h2 id="folderTitle"></h2>
+    <p class="muted small" id="folderMeta"></p>
+    <div id="folderPhotos" class="folder-photos"></div>
+    <div class="dlg-actions">
+      <button class="btn ghost" id="btnFolderAll"></button>
+      <button class="btn primary" id="btnFolderClose">Cerrar</button>
+    </div>
+  </dialog>
 
   <!-- Ajustes -->
   <dialog id="dlgSettings" class="dlg">
